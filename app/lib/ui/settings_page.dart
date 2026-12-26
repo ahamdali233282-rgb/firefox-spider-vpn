@@ -326,12 +326,11 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  /// The TUN settings have something to show: the programs that skip the
-  /// VPN (Windows and Linux).
+  /// The TUN settings have site-bypass rules even when program bypass is not
+  /// supported. Programs are available on Windows and Linux.
   bool get _hasTunSection {
     final status = _core.status;
-    return (status?.tunSupported ?? false) &&
-        (status?.tun?.programsSupported ?? false);
+    return status?.tunSupported ?? false;
   }
 
   @override
@@ -1223,6 +1222,51 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ],
+        if (programsHere) const SizedBox(height: 16),
+        Panel(
+          title: l.directRules,
+          icon: Icons.alt_route_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Row(
+                icon: Icons.public_off_rounded,
+                label: l.routingDirect,
+                child: Switch(
+                  value: _bool(['routing', 'enabled']),
+                  onChanged: _saving
+                      ? null
+                      : (v) => _save({
+                          ['routing', 'enabled']: v,
+                        }),
+                ),
+              ),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              _TextSetting(
+                label: l.directRules,
+                hint: l.directRulesHint,
+                value: _list(['routing', 'direct']).join('\n'),
+                multiline: true,
+                onSave: (v) => _save({
+                  ['routing', 'direct']: _directLines(v),
+                }),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _saving ? null : _restoreRegionRules,
+                  icon: const Icon(Icons.restore_rounded, size: 18),
+                  label: Text(l.restoreRegionRules),
+                ),
+              ),
+              _Expand(
+                title: l.ruleSyntaxTitle,
+                children: const [_RuleSyntax()],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -1405,6 +1449,17 @@ class _SettingsPageState extends State<SettingsPage> {
 List<String> _lines(String text) => [
   for (final line in text.split('\n'))
     if (line.trim().isNotEmpty) line.trim(),
+];
+
+/// TUN direct-site entries accept either routing rules or pasted web URLs.
+/// A URL is reduced to its host and stored as a domain rule.
+List<String> _directLines(String text) => [
+  for (final line in _lines(text))
+    switch (Uri.tryParse(line)) {
+      final uri when uri.hasScheme && uri.host.isNotEmpty =>
+        'domain:${uri.host.toLowerCase()}',
+      _ => line,
+    },
 ];
 
 /// Go's "1h0m0s" as "1h", "15m0s" as "15m".
