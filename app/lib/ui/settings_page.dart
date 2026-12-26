@@ -1454,13 +1454,16 @@ List<String> _lines(String text) => [
 /// TUN direct-site entries accept either routing rules or pasted web URLs.
 /// A URL is reduced to its host and stored as a domain rule.
 List<String> _directLines(String text) => [
-  for (final line in _lines(text))
-    switch (Uri.tryParse(line)) {
-      final uri when uri.hasScheme && uri.host.isNotEmpty =>
-        'domain:${uri.host.toLowerCase()}',
-      _ => line,
-    },
+  for (final line in _lines(text)) _directRule(line),
 ];
+
+String _directRule(String line) {
+  final uri = Uri.tryParse(line);
+  if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+    return 'domain:${uri.host.toLowerCase()}';
+  }
+  return line;
+}
 
 /// Go's "1h0m0s" as "1h", "15m0s" as "15m".
 String _shortDuration(String go) {
